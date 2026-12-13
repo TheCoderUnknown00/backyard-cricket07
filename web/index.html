@@ -533,7 +533,7 @@
         <div id="settings-runtime"></div>
         <section class="match-card stack" aria-labelledby="manage-title">
           <h2 id="manage-title" tabindex="-1">Manage Game Files</h2>
-          <div class="actions"><button id="reinstall" class="btn ghost" type="button">Reinstall Game</button><button id="reinstall-zip" class="btn ghost" type="button">Reinstall from ZIP</button><button id="remove-game" class="btn danger" type="button">Remove Game Files</button></div>
+          <div class="actions"><button id="remove-game" class="btn danger" type="button">Remove Game Files</button></div>
         </section>
         <section class="match-card stack" aria-labelledby="controls-title">
           <h2 id="controls-title">Game and controls</h2>
@@ -548,7 +548,7 @@
         <button class="back" type="button" data-go="home">← Back</button>
         <h1>How to play</h1>
         <div class="help-grid">
-          <article class="match-card"><h2>Install and play solo</h2><p>Choose an authorized Cricket 07 folder containing the game executable, Data and Audio. Files stay in this browser profile on this website. Once installed, select Solo and choose Play Now in-game.</p></article>
+          <article class="match-card"><h2>Install and play solo</h2><p>Select Download Game. Files stay in this browser profile on this website. Once installed, select Solo and choose Play Now in-game.</p></article>
           <article class="match-card"><h2>Play a friend</h2><p>Create a match in Multiplayer and share the joining code. A friend on the same site can use Join a Friend’s Match. Friends with their own site unlock it and use Connect Backyards. Both players choose Ready to Play and the host starts.</p></article>
           <article class="match-card"><h2>Keyboard and controllers</h2><p>Use the arrows to move and aim, <kbd>S</kbd> to select, bat or bowl, <kbd>W</kbd> to go back and <kbd>Esc</kbd> to pause. You can also use a gamepad.</p></article>
           <article class="match-card"><h2>If a match won’t connect</h2><p>Check that you’re on the right website and ask for a new code if it expired or was used. Both players need matching game files and runtime to stay in sync. If connection fails, leave and try a fresh match.</p></article>
@@ -567,9 +567,7 @@
 
       <div id="install-card" class="match-card install-card" hidden>
         <div><h2 id="install-title"></h2><p id="install-summary" class="muted"></p></div>
-        <div id="install-actions" class="actions"><button id="download-game" type="button" class="btn">Download Game</button><button id="pick" type="button" class="btn ghost">Choose a folder</button><button id="pick-zip" type="button" class="btn ghost">Import ZIP</button></div>
-        <input id="folder" type="file" webkitdirectory multiple hidden>
-        <input id="game-zip" type="file" accept=".zip,application/zip" hidden>
+        <div id="install-actions" class="actions"><button id="download-game" type="button" class="btn">Download Game</button></div>
         <progress id="progress" max="1" value="0" aria-label="Game installation progress" hidden></progress>
         <div class="actions" id="install-cancel" hidden><button class="btn ghost" id="cancel-install" type="button">Cancel installation</button></div>
         <p id="install-feedback" class="muted" role="status"></p>
@@ -583,7 +581,7 @@
     <dialog id="remove-dialog" class="match-card" aria-labelledby="remove-title">
       <form method="dialog" class="stack">
         <h2 id="remove-title">Remove game files?</h2>
-        <p>This removes the installation stored by this website in this browser. You can choose a folder again to reinstall.</p>
+        <p>This removes the installation stored by this website in this browser. Use Download Game to install it again.</p>
         <div class="actions"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="remove">Remove Game Files</button></div>
       </form>
     </dialog>

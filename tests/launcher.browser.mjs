@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createWriteStream, openAsBlob } from 'node:fs';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
+import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { BlobReader, ZipWriter } from '@zip.js/zip.js';
+import { serveGameZip } from './game-download-fixture.mjs';
 
 const [playwright] = process.argv.slice(2);
 if (!playwright) throw new Error('Pass the path to a local Playwright package.');
@@ -20,6 +24,7 @@ const screenshots = process.env.CRICKET_TEST_SCREENSHOTS;
 const passphrases = Array.from({ length: 2 }, () => randomBytes(20).toString('hex'));
 const children = [];
 let browser;
+let gameDownload;
 
 async function ports() {
   const listeners = [createServer(), createServer()];
@@ -37,7 +42,8 @@ async function listen(port, passphrase, runtime) {
   const processHandle = spawn(process.execPath, ['server/local.mjs'], {
     cwd: project, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...process.env, BACKYARD_RUNTIME_DIR: runtime, BACKYARD_OWNER_PASSPHRASE: passphrase,
-      BACKYARD_LOCAL_PORT: String(port) },
+      BACKYARD_LOCAL_PORT: String(port), DOWNLOAD_SIGNER_URL: 'https://signer.example/api/download',
+      DOWNLOAD_SIGNER_TOKEN: 'x'.repeat(43) },
   });
   children.push(processHandle);
   let timer;
@@ -64,14 +70,25 @@ async function syntheticInputs() {
   return { game, runtime };
 }
 
+async function packGameZip(game, archive) {
+  const entries = await readdir(game, { recursive: true, withFileTypes: true });
+  const zip = new ZipWriter(Writable.toWeb(createWriteStream(archive)), { useWebWorkers: false, level: 0 });
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    await zip.add(relative(game, path).split(sep).join('/'), new BlobReader(await openAsBlob(path)));
+  }
+  await zip.close();
+}
+
 const visible = (page, selector) => page.locator(selector).waitFor({ state: 'visible' });
 async function textIs(page, selector, value) {
   await page.waitForFunction(({ selector, value }) => document.querySelector(selector)?.textContent.includes(value), { selector, value });
 }
-async function install(page, game) {
-  await visible(page, '#pick');
-  await page.locator('#folder').setInputFiles(game);
-  await textIs(page, '#install-title', 'Game Installed and Ready');
+async function install(page) {
+  assert.equal(await page.locator('#install-actions button').count(), 1);
+  await page.locator('#download-game').click();
+  await page.getByText('Game Installed and Ready', { exact: true }).waitFor({ state: 'attached', timeout: 100000 });
   assert.equal(await page.locator('#download-game').isVisible(), false);
 }
 async function unlock(page, passphrase) {
@@ -171,10 +188,13 @@ async function createMatch(page, mode) {
 try {
   if (Boolean(realGame) !== Boolean(realRuntime)) throw new Error('Provide both game folder and runtime directory for the real gameplay smoke test.');
   const { game, runtime } = realGame ? { game: resolve(realGame), runtime: resolve(realRuntime) } : await syntheticInputs();
+  const gameZip = join(scratch, 'game.zip');
+  await packGameZip(game, gameZip);
   if (screenshots) await mkdir(screenshots, { recursive: true });
   const serverPorts = await ports();
   const origins = serverPorts.map(port => 'http://127.0.0.1:' + port);
   await Promise.all(serverPorts.map((port, index) => listen(port, passphrases[index], runtime)));
+  gameDownload = await serveGameZip(gameZip, origins);
   browser = await chromium.launch({ channel: 'chrome', headless: !realGame, args: ['--allow-loopback-in-peer-connection'] });
   const contexts = await Promise.all([browser.newContext({ viewport: { width: 1360, height: 900 } }),
     browser.newContext({ viewport: { width: 1360, height: 900 } }),
@@ -203,10 +223,13 @@ try {
       });
     }
     await page.route('**/*', route => {
-      if (origins.includes(new URL(route.request().url()).origin)) return route.continue();
+      if ([...origins, gameDownload.origin].includes(new URL(route.request().url()).origin)) return route.continue();
       external.push(new URL(route.request().url()).origin);
       return route.abort();
     });
+    for (const origin of origins) {
+      await page.route(origin + '/api/download', route => route.fulfill({ json: gameDownload.signerResponse }));
+    }
   }
   await Promise.all([host, guest, mobile].map(page => page.goto(origins[0])));
   await host.locator('#unlock').waitFor();
@@ -231,15 +254,12 @@ try {
   await host.reload();
   await visible(host, '#view-home');
   assert(await host.locator('#play').isDisabled());
-  await host.locator('#download-game').click();
-  await textIs(host, '#install-feedback', 'Choose a folder');
-  assert(await host.locator('#pick').isVisible());
   await screenshot(host, 'main-menu');
-  await install(host, game);
+  await install(host);
   await host.reload();
   await visible(host, '#view-home');
   await textIs(host, '#install-title', 'Game Installed and Ready');
-  console.log('Owner authentication, remembered session, download placeholder, folder import, and storage reuse passed.');
+  console.log('Owner authentication, remembered session, game download, and storage reuse passed.');
 
   await host.locator('#go-online').click();
   await visible(host, '#view-online');
@@ -282,7 +302,7 @@ try {
   await mobile.locator('#rooms-join').click();
   await textIs(mobile, '#rooms-message', 'already has a guest');
   await screenshot(guest, 'guest-lobby');
-  await install(guest, game);
+  await install(guest);
   await readyPair(host, guest);
   if (realGame) await playMatch(host, guest);
   else {
@@ -294,7 +314,7 @@ try {
 
   await guest.goto(origins[1]);
   await unlock(guest, passphrases[1]);
-  await install(guest, game);
+  await install(guest);
   const federationCode = await createMatch(host, 'federation');
   assert(federationCode.startsWith('BYC1.'));
   await guest.locator('#go-online').click();
@@ -344,6 +364,7 @@ try {
   console.log('Settings confirmation, logout, and unauthenticated autoplay denial passed.');
 } finally {
   await browser?.close();
+  await gameDownload?.close();
   for (const child of children) {
     if (child.exitCode === null && child.signalCode === null) {
       const closed = once(child, 'exit');

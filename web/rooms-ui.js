@@ -43,7 +43,7 @@ function invitationCode(input) {
   return new URLSearchParams(url.hash.slice(1)).get('invite') ?? '';
 }
 
-export async function mountRooms({ config, startGame, checkBrowser, gameDir, lockInstalledFiles, readInstallation, importGame, importZip,
+export async function mountRooms({ config, startGame, checkBrowser, gameDir, lockInstalledFiles, readInstallation,
   removeGame, downloadGame, downloadRuntime, runtime, show }) {
   const { ownerEnabled, enabled } = config;
   const peer = { maxPayloadBytes: 8 * 1024, maxBufferedBytes: 24 * 1024 };
@@ -51,7 +51,6 @@ export async function mountRooms({ config, startGame, checkBrowser, gameDir, loc
   const federation = enabled && createFederationClient({ peer, allowLoopbackHttp: location.protocol === 'http:' });
   const clients = { rooms, federation };
   const install = byId('install-card');
-  const folder = byId('folder');
   const dialog = byId('remove-dialog');
   const passphrase = byId('owner-passphrase');
   const status = await fetch('/api/owner');
@@ -90,9 +89,8 @@ export async function mountRooms({ config, startGame, checkBrowser, gameDir, loc
     const canFinish = Boolean(marker && needsRuntime && downloadRuntime);
     byId('install-card').hidden = !(['home', 'settings'].includes(view) || (lobby && (!marker || canFinish || importing)));
     byId('install-actions').hidden = importing || Boolean(marker && !canFinish);
-    byId('pick').hidden = byId('pick-zip').hidden = Boolean(marker);
     write('download-game', canFinish ? 'Download Runtime' : 'Download Game');
-    byId('remove-game').disabled = byId('reinstall').disabled = byId('reinstall-zip').disabled = !marker || importing;
+    byId('remove-game').disabled = !marker || importing;
     byId('play').disabled = !owner || !marker || Boolean(runtime && !runtimeVersion) || busy || importing;
     byId('install-cancel').hidden = !installAbort;
     byId('runtime-card').hidden = !runtime || !(['home', 'settings'].includes(view) || lobby) ||
@@ -209,7 +207,7 @@ export async function mountRooms({ config, startGame, checkBrowser, gameDir, loc
     write('lobby-connection', connected ? path ?? 'Connected' : room.state === 'failed' ? 'Connection failed' : guestPresent ? 'Connecting…' : 'Waiting for friend');
     write('lobby-latency', ping === undefined ? '—' : ping + ' ms');
     write('lobby-compatibility', lockstep.mismatch ? 'Files or runtime differ' : lockstep.compatible ? 'Files and runtime match' : 'Pending');
-    write('rooms-lobby-status', lockstep.mismatch ? 'Import matching game files before starting a new match.'
+    write('rooms-lobby-status', lockstep.mismatch ? 'Both players need matching game files and runtime to start a match.'
       : !marker ? 'Install the game to get ready.'
       : runtime && !runtimeVersion ? (downloadRuntime ? 'Download the runtime to get ready.' : 'Choose a browser runtime to get ready.')
       : room.state === 'failed' ? 'Could not connect. Leave and try a fresh match.'
@@ -320,10 +318,10 @@ export async function mountRooms({ config, startGame, checkBrowser, gameDir, loc
     if (fraction !== undefined) byId('progress').value = fraction;
   };
 
-  async function installFiles(operation, canCancel = false) {
+  async function installFiles(operation) {
     if ((!owner && !room) || busy || importing || ending) return;
     importing = true;
-    installAbort = canCancel ? new AbortController() : undefined;
+    installAbort = new AbortController();
     applyBusy();
     try {
       if (owner && !room && !await ownerActive()) return;
@@ -340,7 +338,7 @@ export async function mountRooms({ config, startGame, checkBrowser, gameDir, loc
     }
   }
 
-  function installWithRuntime(installGame, canCancel = true) {
+  function installWithRuntime(installGame) {
     return installFiles(async (report, signal) => {
       await installGame?.(report, signal);
       if (!downloadRuntime) return;
@@ -355,7 +353,7 @@ export async function mountRooms({ config, startGame, checkBrowser, gameDir, loc
         if (!signal?.aborted) runtimeFallback = true;
         throw error;
       }
-    }, canCancel || Boolean(downloadRuntime));
+    });
   }
 
   byId('show-passphrase').onclick = () => {
@@ -489,7 +487,7 @@ export async function mountRooms({ config, startGame, checkBrowser, gameDir, loc
     const active = room;
     const release = releaseMatchFiles ?? await lockInstalledFiles();
     try {
-      if (!await readInstallation()) throw new Error('Choose a compatible game folder first.');
+      if (!await readInstallation()) throw new Error('Download the game first.');
       await checkBrowser();
       write('rooms-lobby-status', 'Checking your installed game files…');
       const version = await runtime?.version();
@@ -510,24 +508,11 @@ export async function mountRooms({ config, startGame, checkBrowser, gameDir, loc
   };
   byId('rooms-leave').onclick = () => void leave('Left the match.');
   byId('rooms-end').onclick = () => lockstep?.terminate('Match ended.');
-  byId('pick').onclick = byId('reinstall').onclick = () => folder.click();
-  const zipPicker = byId('game-zip');
-  byId('pick-zip').onclick = byId('reinstall-zip').onclick = () => zipPicker.click();
-  zipPicker.onchange = () => {
-    const zip = zipPicker.files[0];
-    zipPicker.value = '';
-    if (zip) void installWithRuntime((report, signal) => importZip(zip, report, signal));
-  };
   byId('cancel-install').onclick = () => installAbort?.abort();
   byId('download-game').onclick = () => {
     if (marker && downloadRuntime) void installWithRuntime();
     else if (downloadGame) void installWithRuntime(downloadGame);
-    else reportInstall('Automatic downloads aren’t available yet. Choose a folder to install the game.');
-  };
-  folder.onchange = () => {
-    const files = [...folder.files];
-    folder.value = '';
-    if (files.length) void installWithRuntime(report => importGame(files, report), false);
+    else reportInstall('Game downloads are unavailable on this site. Ask the site owner to check its download settings.');
   };
   const runtimePicker = byId('runtime-folder');
   byId('pick-runtime').onclick = () => runtimePicker.click();

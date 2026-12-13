@@ -10,7 +10,7 @@ Each local server owns its passphrase verifier, credential keys, and in-memory s
 
 ## Local launch
 
-Use Node.js 24 and run `pnpm install --frozen-lockfile` if the repo's dependencies are missing. Start two PowerShell windows from the repository root. The examples use the same authorized local runtime files served independently by both processes. Choose a distinct private passphrase of at least 12 characters in each terminal.
+Use Node.js 24 and run `pnpm install --frozen-lockfile` if the repo's dependencies are missing. Start two PowerShell windows from the repository root. The examples use the same authorized local runtime files served independently by both processes. Choose a distinct private passphrase of at least 12 characters in each terminal. Configure the local signer settings in `.env.local` for fresh game installations. [Local download setup](../../README.md#run-locally)
 
 In the host terminal:
 
@@ -28,7 +28,7 @@ $env:BACKYARD_OWNER_PASSPHRASE = [System.Net.NetworkCredential]::new('', (Read-H
 pnpm dev
 ```
 
-1. Open the URL printed by each server in a separate regular Chrome profile. Unlock each site with its own passphrase and import the same authorized game folder on both sites.
+1. Open the URL printed by each server in a separate regular Chrome profile. Unlock each site with its own passphrase and download the same game archive on both sites.
 2. On the host, open **Multiplayer → Connect Backyards → Create Match**. Copy the Smart Room Code privately.
 3. On the guest's site, open **Multiplayer → Connect Backyards → Join Match** and paste the code.
 4. Select **Ready to Play** on both sites, then select **Start Match** on the host. In the exhibition, assign opposing teams and verify both score and pause state. Each browser should stay on its original URL.

@@ -4,7 +4,7 @@ Backyard Cricket 07 is a self-hostable browser app for playing Cricket 07 solo o
 
 ## Play
 
-Open your deployment in Chrome and select **Unlock Backyard**. Where shared downloads are enabled, **Download Game** installs the game files and browser runtime in one step. You can also use **Choose a folder** or **Import ZIP** for authorized game files and **Choose runtime folder** for a compatible `cricket07.js` and `cricket07*.wasm` pair. The browser keeps both installations for that site and profile.
+Open your deployment in Chrome and select **Unlock Backyard**. Where shared downloads are enabled, **Download Game** installs the game files and browser runtime in one step. The browser keeps both installations for that site and profile.
 
 | Mode | How to play |
 | --- | --- |
@@ -26,7 +26,7 @@ Both players need matching game files and runtimes. In either multiplayer mode, 
 
 The shared installer uses Vercel’s production deployment identity. Make sure **Secure Backend Access with OIDC Federation** is enabled under **Settings → Security** on your Cricket project. Once the shared signer enables automatic access for the game and runtime archives, Vercel forks can use the defaults without contacting the maintainer or adding download-specific environment variables. [Vercel deployment identity](https://vercel.com/docs/oidc)
 
-Unlock the site and select **Download Game**. The browser downloads and verifies the game and runtime archives directly from private Tigris storage. If game files are already installed, **Download Runtime** finishes setup without downloading the game ZIP again. Invited guests can install from their match lobby, and manual imports remain available.
+Unlock the site and select **Download Game**. The browser downloads and verifies the game and runtime archives directly from private Tigris storage. If game files are already installed, **Download Runtime** finishes setup without downloading the game ZIP again. Invited guests can download the game from their match lobby.
 
 The shared signer runs in the separate private `backyard-cricket07-download-api` repository and Vercel project. Its maintainer selects which authorized archives are available automatically and configures browser access to the signed storage responses. Tigris credentials stay in the signer’s server-side environment. Custom deployments can use the `DOWNLOAD_*` overrides in the environment template. [Signer architecture](cricket_context.md#84-deferred-automatic-game-downloads-with-tigris) · [.env.example](.env.example)
 
@@ -36,19 +36,19 @@ Use Node.js 24, pnpm 10.28.2, and Chrome. The app requires WebGPU, threaded WebA
 
 1. Create `.env.local` if needed and set `BACKYARD_OWNER_PASSPHRASE` to a private value of at least 12 characters.
 2. Put your authorized `cricket07.js` and matching `cricket07*.wasm` in `Cricket07-Runtime/`.
-3. Run the commands below. Open the printed URL, unlock the launcher, and use **Choose a folder** or **Import ZIP** to install your game files. The import needs the Cricket 07 executable, `Data/data.gob`, and the `Audio` folder.
+3. For a fresh installation on localhost, set `DOWNLOAD_SIGNER_URL` and `DOWNLOAD_SIGNER_TOKEN` in `.env.local` using an enrolled token for your authorized signer. Run the commands below, open the printed URL, and select **Download Game** after unlocking the launcher. [.env.example](.env.example)
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Set `BACKYARD_BROWSER_RUNTIME=1` to use the hosted-style browser runtime picker locally. To run Connect Backyards between two local instances, use separate ports and passphrases, then share the Smart Room Code. [Local Federation setup](docs/stages/stage-05-report.md#local-launch)
+Set `BACKYARD_BROWSER_RUNTIME=1` to use the hosted browser runtime locally. The runtime can be downloaded from the signer or supplied with **Choose runtime folder**. To run Connect Backyards between two local instances, use separate ports and passphrases, then share the Smart Room Code. [Local Federation setup](docs/stages/stage-05-report.md#local-launch)
 
 | Optional local folder | Purpose |
 | --- | --- |
 | `cricket07-browser/` | Upstream browser port source for reference. |
-| `Cricket07-Lite/` | Authorized local game files for manual import. |
+| `Cricket07-Lite/` | Authorized local game files for development. |
 | `Cricket07-Runtime/` | Compatible JavaScript and WebAssembly files for the local server. |
 | `backyard-download-api/` | Independent checkout of the private download signer. |
 

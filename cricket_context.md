@@ -12,7 +12,7 @@ The intended final experience is:
 
 **Fork → Configure → Deploy → Install compatible game files → Create or join a Rooms or Federation match → Play.**
 
-The same app offers **Shared Backyard** for host-site invites through Rooms and **Connect Backyards** for Smart Room Codes through Federation. Owners unlock their site before opening the launcher or starting solo play. A Shared Backyard invitation admits a guest to one match without the owner passphrase. Game installation supports manual folder import. Optional automatic download and the distribution and initialization of the proprietary-derived runtime are Stage 7 release work.
+The same app offers **Shared Backyard** for host-site invites through Rooms and **Connect Backyards** for Smart Room Codes through Federation. Owners unlock their site before opening the launcher or starting solo play. A Shared Backyard invitation admits a guest to one match without the owner passphrase. **Download Game** installs authorized game files and, when configured, the browser runtime.
 
 ## 2. Backyard ecosystem and references
 
@@ -196,7 +196,7 @@ Vercel should serve only authorized app/runtime files and room APIs. Redis shoul
 
 Verify the upstream requirements for WebGPU, WebAssembly threads, SharedArrayBuffer, secure context and cross-origin isolation. The upstream hosting instructions require COOP/COEP. Inspect `web/make_site.sh` and `web/serve.py` for exact values; a typical setup uses `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Verify response headers, MIME types (including `application/wasm`), workers, static asset paths, service worker scope and isolation in actual local and deployed browsers. Do not weaken security settings to make the app work. Cross-origin Federation API calls must also satisfy the SDK's intended CORS and admission policy.
 
-Check runtime decoded file size, Vercel build and deployment limits, and browser storage and memory constraints. The original browser storage is scoped to the original site. Provide a user-authorized manual folder import, validate completeness, display progress, and allow removal. Stage 7 will add manual ZIP import and, where authorized, automatic download from the configured storage provider. Use approved sources for production assets and runtime files.
+Check runtime decoded file size, Vercel build and deployment limits, and browser storage and memory constraints. The original browser storage is scoped to the original site. Install game files from the configured storage provider, validate completeness, display progress, and allow removal. Use approved sources for production assets and runtime files.
 
 ### 8.3 Secrets, privacy and abuse prevention
 
@@ -237,9 +237,9 @@ With automatic access enabled at the signer, the fork setup is **Fork → Import
 4. Download directly from Tigris with percentage progress, cancellation, and retry. Use streaming or a memory-efficient path for large files. Request a fresh URL after expiry and report download and installation errors in the UI.
 5. Verify the archive's SHA-256 against trusted, versioned metadata. Check OPFS quota and extract safely, rejecting path traversal and enforcing limits on extracted size. Validate game asset and runtime compatibility before marking installation complete. Recover cleanly from interruptions and reuse successful installations on subsequent visits.
 
-Rooms and Federation share this installer, compatibility checks, and origin-local OPFS storage. Keep manual folder and ZIP import available when the project has no signer approval or the service is unavailable. The signer is a central dependency for new automatic installations. Existing installations and manual imports remain usable independently, and gameplay continues between browsers using Backyard Connect and WebRTC. Keep the signer replaceable and configurable.
+Rooms and Federation share this installer, compatibility checks, and origin-local OPFS storage. The signer is a central dependency for new game installations. Existing installations remain usable independently, and gameplay continues between browsers using Backyard Connect and WebRTC. Keep the signer replaceable and configurable.
 
-**Download Game**, **Choose a folder**, and **Import ZIP** appear wherever an eligible player needs a game installation. The server requests only the configured game or runtime ID. It checks the player session before forwarding signed URLs. The runtime ZIP contains only `cricket07.js` and the matching `cricket07*.wasm` at its root. The player can retry only the runtime if the game already installed. Keep the folder button on the main menu until the hosted installer passes end-to-end verification. Keep manual imports available in game management and as a fallback for invited guests who cannot use automatic download.
+**Download Game** appears wherever an eligible player needs a game installation. The server requests only the configured game or runtime ID. It checks the player session before forwarding signed URLs. The runtime ZIP contains only `cricket07.js` and the matching `cricket07*.wasm` at its root. The player can retry the runtime separately if the game is already installed.
 
 #### Security requirements
 
@@ -253,7 +253,7 @@ Rooms and Federation share this installer, compatibility checks, and origin-loca
 #### Stage 7 verification
 
 - Verify valid, missing, invalid, expired, revoked, and rotated deployment tokens. Exercise owner and authorized guest installation through the Cricket backend and confirm unauthorized requests cannot obtain URLs. Reject unapproved archive IDs and arbitrary storage paths. Test both rate limits across serverless instances.
-- Confirm on-demand signing, initial one-hour expiry, and direct Tigris downloads from a deployed browser with CORS and COOP/COEP enabled. Exercise cancellation, retries, expired URLs, bad checksums, incompatible assets, unsafe archives, quota failures, and recovery after interrupted installs. Verify subsequent launches reuse OPFS and manual import works with the signer disabled.
+- Confirm on-demand signing, initial one-hour expiry, and direct Tigris downloads from a deployed browser with CORS and COOP/COEP enabled. Exercise cancellation, retries, expired URLs, bad checksums, incompatible assets, unsafe archives, quota failures, and recovery after interrupted installs. Verify subsequent launches reuse OPFS with the signer disabled.
 - Verify a fresh-fork Vercel setup, playable Rooms and Federation sessions after installation, and continued play with an existing installation during a signer outage. Check repositories, frontend bundles, caches, and logs for leaked secrets or signed URLs. Record actual Tigris and Vercel resource use before enabling distribution.
 
 Implement and deploy the signer and installer in Stage 7. Continue using the authorized local game files and runtime in the meantime. Keep the integration independent of Backyard Connect.
@@ -363,7 +363,7 @@ Advance one stage at a time. Each stage requires a short plan, owner approval be
 #### Stage 7 sequence
 
 1. Define the signer contract and build and test the signer in its private repository. Deploy it as its own Vercel project when it is ready, with Tigris credentials stored exclusively in that project's server-side environment.
-2. In parallel, decide how fresh Cricket deployments will obtain a compatible, authorized runtime. Deploy the public Cricket app separately and verify owner and guest access, browser headers, manual folder and ZIP import, and both multiplayer modes across networks.
+2. In parallel, decide how fresh Cricket deployments will obtain a compatible, authorized runtime. Deploy the public Cricket app separately and verify owner and guest access, browser headers, signed downloads, and both multiplayer modes across networks.
 3. Deploy the signer's Vercel identity support and configure which authorized archives it makes available automatically. Test player authorization, signer authorization, rate limits, and the OPFS installation flow end to end.
 4. Verify a fresh fork, finish setup and release documentation, and enable automatic downloads only for authorized archives.
 
@@ -382,11 +382,11 @@ The only file changes authorized at this point are the root README and `.gitigno
 ### 10.2 Release acceptance criteria
 
 - A clean fork installs the pinned public SDK automatically with no local absolute-path dependency.
-- Deployments have documented configuration and can install authorized compatible game files and runtime inputs. Manual folder and ZIP imports work independently of automatic downloads.
+- Deployments have documented configuration and can install authorized compatible game files and runtime inputs with **Download Game**.
 - The site owner can unlock and run solo without the original public site or central Backyard services. Guests and unauthenticated visitors cannot launch solo via the app.
 - Both peers agree on game build and compatibility before starting; incompatible builds are rejected clearly.
 - The same app supports real matches through both Rooms and Federation with lockstep intact. Rooms supports host-site invites. Federation connects independent deployments with a Smart Room Code.
-- Where authorized downloads are enabled, the Cricket backend authorizes the owner or guest and the central signer authorizes the deployment before issuing a temporary URL. Existing installations and manual imports work with the signer disabled. Verify direct download, installation, reuse, and the security and recovery cases in [§8.4](#stage-7-verification).
+- Where authorized downloads are enabled, the Cricket backend authorizes the owner or guest and the central signer authorizes the deployment before issuing a temporary URL. Existing installations work with the signer disabled. Verify direct download, installation, reuse, and the security and recovery cases in [§8.4](#stage-7-verification).
 - A direct connection is demonstrated where networks permit; optional TURN is tested on restrictive networks. No claim that every network works without TURN.
 - Both players' frame/input synchronization and memory hash checks work; gameplay remains responsive under measured conditions. Report RTT, frame progress, bandwidth, stalls and desync count rather than inventing performance figures.
 - Disconnects and failed reconnects are handled safely. If match state cannot be restored deterministically, end or restart the match clearly rather than silently resuming a divergent simulation.

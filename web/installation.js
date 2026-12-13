@@ -137,16 +137,16 @@ function hasGame(entries) {
     entries.some(({ path, size }) => size && path.startsWith('Audio/'));
 }
 
-function prepareEntries(entries, allowWrapper) {
+function prepareEntries(entries) {
   for (const { path } of entries) validatePath(path);
-  if (allowWrapper && !hasGame(entries)) {
+  if (!hasGame(entries)) {
     const wrapper = entries[0]?.path.split('/')[0];
     if (wrapper && entries.every(({ path }) => path.startsWith(wrapper + '/'))) {
       entries = entries.map(entry => ({ ...entry, path: entry.path.slice(wrapper.length + 1) }));
     }
   }
   entries = entries.filter(({ path }) => path !== markerFile);
-  if (!hasGame(entries)) throw new Error('Select the Cricket 07 files containing the game executable, Data/data.gob and Audio.');
+  if (!hasGame(entries)) throw new Error('The game archive must contain the Cricket 07 executable, Data/data.gob, and Audio.');
   const files = new Set();
   const folders = new Map();
   for (const { path, size } of entries) {
@@ -175,9 +175,9 @@ async function requireSpace(bytes) {
   }
 }
 
-async function installEntries(root, entries, report, signal, phase, limit) {
+async function installEntries(root, entries, report, signal) {
   const total = entries.reduce((sum, entry) => sum + entry.size, 0);
-  if (total > limit || !Number.isSafeInteger(total)) throw new Error('The extracted game would exceed the storage limit.');
+  if (total > maxBytes || !Number.isSafeInteger(total)) throw new Error('The extracted game would exceed the storage limit.');
   const current = await activeName(root);
   let next = current;
   try {
@@ -198,7 +198,7 @@ async function installEntries(root, entries, report, signal, phase, limit) {
         await entry.write(writer, count => {
           installed += count;
           if (Date.now() - lastReport > 150 || installed === total) {
-            report(phase + ' · ' + mb(installed) + ' of ' + mb(total) + ' MB', installed / total);
+            report('Extracting files · ' + mb(installed) + ' of ' + mb(total) + ' MB', installed / total);
             lastReport = Date.now();
           }
         });
@@ -217,19 +217,6 @@ async function installEntries(root, entries, report, signal, phase, limit) {
   } finally {
     if (!committed) await remove(root, next, { recursive: true }).catch(() => {});
   }
-}
-
-export function importFolder(files, report) {
-  return withFiles('exclusive', async () => {
-    const root = await navigator.storage.getDirectory();
-    await navigator.storage.persist?.();
-    const entries = prepareEntries(files.map(file => ({
-      path: file.webkitRelativePath.split('/').slice(1).join('/'),
-      size: file.size,
-      write: async (writer, progress) => { await writer.write(file); progress(file.size); },
-    })));
-    await installEntries(root, entries, report, undefined, 'Importing files', Infinity);
-  });
 }
 
 class BoundedZipReader extends BlobReader {
@@ -282,15 +269,7 @@ function extractZip(root, file, report, signal) {
   if (file.size > maxBytes) throw new Error('This ZIP exceeds the 2 GiB archive limit.');
   report('Checking the ZIP…');
   return withZipEntries(file, signal, entries =>
-    installEntries(root, prepareEntries(entries, true), report, signal, 'Extracting files', maxBytes));
-}
-
-export function importZip(file, report, signal) {
-  return withFiles('exclusive', async () => {
-    const root = await navigator.storage.getDirectory();
-    await navigator.storage.persist?.();
-    await extractZip(root, file, report, signal);
-  });
+    installEntries(root, prepareEntries(entries), report, signal));
 }
 
 async function requestDownload(endpoint, signal) {
@@ -300,12 +279,12 @@ async function requestDownload(endpoint, signal) {
   if (!reply.ok) {
     const details = await reply.json().catch(() => null);
     if (details?.error === 'download-deployment-not-approved') {
-      throw new Error('This site needs download approval. Ask the site owner or import your own files.');
+      throw new Error('This site needs download approval. Ask the site owner to check its download settings.');
     }
     if (details?.error === 'download-identity-unavailable') {
-      throw new Error('Vercel deployment identity is unavailable. Ask the site owner or import your own files.');
+      throw new Error('Vercel deployment identity is unavailable. Ask the site owner to check its download settings.');
     }
-    throw new Error('Automatic downloads are unavailable. Try again or import your own files.');
+    throw new Error('Game downloads are unavailable. Try again later.');
   }
   return reply.json();
 }
@@ -325,7 +304,7 @@ function downloadArchive(type, endpoint, sizeLimit, install, report, signal) {
             cache: 'no-store', redirect: 'error', signal });
         } catch (error) {
           if (signal?.aborted) throw error;
-          throw new Error('This site could not read the Tigris ' + type + ' download. Try again or use manual import.');
+          throw new Error('This site could not read the Tigris ' + type + ' download. Try again later.');
         }
       };
       let reply = await download();
@@ -334,7 +313,7 @@ function downloadArchive(type, endpoint, sizeLimit, install, report, signal) {
         ({ downloadUrl, archive } = await requestDownload(endpoint, signal));
         reply = await download();
       }
-      if (!reply.ok || !reply.body) throw new Error('Could not download the archive. Try again or import your own files.');
+      if (!reply.ok || !reply.body) throw new Error('Could not download the archive. Try again later.');
       if (!Number.isSafeInteger(archive?.sizeBytes) || archive.sizeBytes < 1 || archive.sizeBytes > sizeLimit) {
         await reply.body.cancel();
         throw new Error('The download exceeds the archive limit or has an invalid size.');

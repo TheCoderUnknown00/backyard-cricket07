@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BlobWriter, TextReader, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js';
+import { serveGameZip } from './game-download-fixture.mjs';
 
 const [playwright] = process.argv.slice(2);
 if (!playwright) throw new Error('Pass the path to a local Playwright package.');
@@ -25,6 +26,7 @@ const child = spawn(process.execPath, ['server/local.mjs'], {
 });
 const exit = once(child, 'exit');
 let browser;
+let gameDownload;
 let timer;
 
 async function archive(entries) {
@@ -61,6 +63,8 @@ try {
   await page.locator('#install-card').waitFor();
   assert.equal((await page.request.get(origin + '/build/cricket07.wasm')).status(), 404);
   assert.equal(await page.locator('#pick-runtime').isVisible(), false);
+  assert.equal(await page.locator('#install-actions button').count(), 1);
+  assert.equal(await page.locator('#folder, #game-zip').count(), 0);
 
   const runtimeEntries = runtimeFolder
     ? await Promise.all((await readdir(runtimeFolder))
@@ -83,8 +87,15 @@ try {
   });
 
   if (gameZip && runtimeFolder) {
-    await page.locator('#game-zip').setInputFiles(gameZip);
-    await page.getByText('Game Installed and Ready').waitFor({ timeout: 100000 });
+    gameDownload = await serveGameZip(gameZip, [origin]);
+    await page.route(origin + '/api/download', route => route.fulfill({ json: gameDownload.signerResponse }));
+    await page.locator('#download-game').click();
+    try {
+      await page.getByText('Game Installed and Ready').waitFor({ timeout: 100000 });
+    } catch (error) {
+      const feedback = await page.locator('#install-feedback').textContent();
+      throw new Error('Game and runtime download did not finish. ' + feedback, { cause: error });
+    }
     await page.getByText('Runtime installed in this browser.').waitFor({ state: 'attached', timeout: 100000 });
     assert.equal(runtimeCalls, 1);
     const runtimeResponses = [];
@@ -104,10 +115,11 @@ try {
       throw new Error('Browser runtime did not render. ' + JSON.stringify({ state, runtimeResponses, errors }), { cause: error });
     }
     assert(runtimeResponses.length >= 2 && runtimeResponses.every(response => response.status === 200 && response.fromWorker));
-    console.log('The authorized local game ZIP and automatically downloaded JS/WASM launched Solo through the service worker.');
+    console.log('The downloaded authorized game ZIP and JS/WASM launched Solo through the service worker.');
   } else {
     const safe = await archive(files);
     const unsafe = await archive([...files, ['../outside.bin', 'outside']]);
+    let gameBody = safe;
     let invalidDigest = true;
     const signingStarted = Promise.withResolvers();
     const releaseSigning = Promise.withResolvers();
@@ -123,15 +135,15 @@ try {
       }
       await route.fulfill({ json: {
         downloadUrl: downloadOrigin + '/fixture.zip?test-signature=fixture',
-        archive: { id: 'cricket07-lite-v1', sizeBytes: safe.length,
-          sha256: invalidDigest ? '0'.repeat(64) : createHash('sha256').update(safe).digest('hex') },
+        archive: { id: 'cricket07-lite-v1', sizeBytes: gameBody.length,
+          sha256: invalidDigest ? '0'.repeat(64) : createHash('sha256').update(gameBody).digest('hex') },
       } });
     });
     await page.route(downloadOrigin + '/fixture.zip?*', route => {
       assert.equal(route.request().headers().authorization, undefined);
       assert.equal(route.request().headers().cookie, undefined);
       downloadCalls++;
-      return route.fulfill({ body: safe, headers: { 'Access-Control-Allow-Origin': origin, 'Content-Type': 'application/zip' } });
+      return route.fulfill({ body: gameBody, headers: { 'Access-Control-Allow-Origin': origin, 'Content-Type': 'application/zip' } });
     });
     await page.locator('#download-game').click();
     try {
@@ -143,10 +155,15 @@ try {
     await page.getByText('The downloaded ZIP failed its size or SHA-256 check.').waitFor();
     assert.equal(await page.locator('#play').isDisabled(), true);
     invalidDigest = false;
+    gameBody = unsafe;
+    await page.locator('#download-game').click();
+    await page.getByText('The archive contains an unsafe file path.').waitFor();
+    assert.equal(await page.locator('#play').isDisabled(), true);
+    gameBody = safe;
     await page.locator('#download-game').click();
     await page.getByText('The runtime ZIP must contain', { exact: false }).waitFor();
     await page.getByText('Game Files Installed').waitFor();
-    assert.equal(downloadCalls, 2);
+    assert.equal(downloadCalls, 3);
     assert.equal(runtimeCalls, 1);
     assert.equal(await page.locator('#play').isDisabled(), true);
     assert.equal(await page.locator('#pick-runtime').isVisible(), true);
@@ -154,11 +171,10 @@ try {
     await page.getByRole('button', { name: 'Download Runtime' }).click();
     await page.getByText('Game Installed and Ready').waitFor();
     assert.equal(runtimeCalls, 2);
-    assert.equal(downloadCalls, 2);
+    assert.equal(downloadCalls, 3);
     assert.equal(await page.locator('#play').isEnabled(), true);
     await page.locator('#manage-files').click();
-    await page.locator('#game-zip').setInputFiles({ name: 'unsafe.zip', mimeType: 'application/zip', buffer: unsafe });
-    await page.getByText('The archive contains an unsafe file path.').waitFor();
+    assert.equal(await page.locator('#reinstall, #reinstall-zip').count(), 0);
     await page.getByText('Game Installed and Ready').waitFor();
     await page.reload();
     await page.getByText('Game Installed and Ready').waitFor();
@@ -170,6 +186,7 @@ try {
 } finally {
   clearTimeout(timer);
   await browser?.close();
+  await gameDownload?.close();
   if (child.exitCode === null && child.signalCode === null) child.kill();
   await exit;
 }
