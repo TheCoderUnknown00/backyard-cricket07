@@ -1,59 +1,63 @@
 # Backyard Cricket 07
 
-Backyard Cricket 07 is a self-hostable browser app for playing Cricket 07 solo or in private two-player matches. It adapts Dhaiwat Pandya’s browser port and uses Backyard Connect for invitations and peer-to-peer multiplayer.
+Play Cricket 07 in Chrome on your own site. Start a Solo game or invite a friend to a private two-player match.
 
-## Play
+## How to play
 
-Open your deployment in Chrome and select **Unlock Backyard**. Where shared downloads are enabled, **Download Game** installs the game files and browser runtime in one step. The browser keeps both installations for that site and profile.
+[Set up your Vercel site](#set-up-your-site-on-vercel) to play Solo, host a match, or join through Connect Backyards. If a friend invites you to Shared Backyard, open their invite link to join on their site.
 
-| Mode | How to play |
+### Download the game
+
+Open your site's **Production URL** in Chrome, enter your passphrase, and select **Unlock Backyard**. Select **Download Game** and wait for the installation to finish. The game stays installed in that browser profile for that site.
+
+### Solo
+
+Select **Solo** in the launcher, then **Play Now** in the game.
+
+### Shared Backyard
+
+1. From your site, open **Multiplayer → Shared Backyard → Create Match**.
+2. Send your friend the invite link. They can also open your site, select **Join a Friend’s Match**, and enter the joining code. Keep your owner passphrase private.
+3. If your friend needs the game, they can select **Download Game** in the lobby. Once you both select **Ready to Play**, the host selects **Start Match**.
+
+### Connect Backyards
+
+1. Both players open and unlock their own Backyard Cricket 07 sites.
+2. The host selects **Multiplayer → Connect Backyards → Create Match** and shares the Smart Room Code.
+3. The other player selects **Multiplayer → Connect Backyards → Join Match** on their own site and pastes the code.
+4. Both players select **Ready to Play**, then the host selects **Start Match**.
+
+## Set up your site on Vercel
+
+### 1. Fork and import the repository
+
+1. On GitHub, select **Fork** to create a copy under your own account. [Fork Backyard Cricket 07](https://github.com/VedantBarhate/backyard-cricket07/fork)
+2. On Vercel, select **Add New → Project** and import your fork. Keep the root directory at `./`. If Vercel asks for a framework preset, select **Other**. [Import a Git repository](https://vercel.com/docs/git)
+
+### 2. Add your passphrase and Turnix token
+
+Open the Turnix dashboard, create a project, then go to **API Tokens → Create new API Token**. Copy the token when it appears. Turnix helps players connect when their networks need a relay. [Turnix quickstart](https://turnix.io/docs/getting-started/quickstart)
+
+On the Vercel project setup screen, open **Environment Variables** and add both values for **Production**.
+
+| Name | Value |
 | --- | --- |
-| **Solo** | Select **Solo** in the launcher, then **Play Now** in the game. |
-| **Shared Backyard** | Create a match and share its invitation link or joining code. Your friend joins on your site through **Join a Friend’s Match**. Keep your owner passphrase private. |
-| **Connect Backyards** | Each player unlocks their own compatible deployment. Create a match and share the joining code. Your friend enters it under **Connect Backyards** on their site. |
+| `BACKYARD_OWNER_PASSPHRASE` | A private passphrase of at least 12 characters. Use it to unlock your site. |
+| `TURNIX_API_TOKEN` | The API token you copied from Turnix. |
 
-Both players need matching game files and runtimes. In either multiplayer mode, select **Ready to Play** on both sides, then have the host select **Start Match**. Shared Backyard uses Backyard Connect Rooms and Connect Backyards uses Backyard Connect Federation. Both use the same deterministic lockstep engine. [Backyard Connect](https://github.com/VedantBarhate/backyard-connect)
+Click **Deploy** to create your Vercel project.
 
-## Deploy to Vercel
+### 3. Connect Upstash Redis
 
-1. Import your fork into Vercel. Use **Other** as the framework preset and `./` as the root directory. The repository specifies the build, output directory, and Node.js version. [Vercel build settings](https://vercel.com/docs/builds/configure-a-build)
-2. Connect an **Upstash Redis** database to the project’s **Production** environment through the Vercel Marketplace. [Vercel and Upstash integration](https://upstash.com/docs/redis/howto/vercelintegration)
-3. Set `BACKYARD_OWNER_PASSPHRASE` in **Production** to a private value of at least 12 characters. Deploy and open the stable production URL. If you use a custom domain, set `BACKYARD_PUBLIC_ORIGIN` to the exact HTTPS origin, such as `https://cricket.example.com`.
+1. In Vercel, open **Integrations** and find **Upstash for Redis** in the Marketplace.
+2. Select an existing Redis database or create one. Open the database and select **Connect Project**.
+3. Choose the Vercel project you just created from your Cricket fork. Include **Production** and keep the default environment variable names. Vercel fills in the Redis settings for you. [Upstash for Redis](https://vercel.com/marketplace/upstash/upstash-kv) · [Connection guide](https://upstash.com/docs/redis/howto/vercelintegration)
 
-**Connect Backyards** is available with this setup. The Smart Room Code tells the joining browser which host site to contact. Both sites use their stable production URLs. The environment template lists optional TURN settings for connections that need a relay. [.env.example](.env.example)
+### 4. Redeploy and play
 
-### Enable one-click installation
-
-The shared installer uses Vercel’s production deployment identity. Make sure **Secure Backend Access with OIDC Federation** is enabled under **Settings → Security** on your Cricket project. Once the shared signer enables automatic access for the game and runtime archives, Vercel forks can use the defaults without contacting the maintainer or adding download-specific environment variables. [Vercel deployment identity](https://vercel.com/docs/oidc)
-
-Unlock the site and select **Download Game**. The browser downloads and verifies the game and runtime archives directly from private Tigris storage. If game files are already installed, **Download Runtime** finishes setup without downloading the game ZIP again. Invited guests can download the game from their match lobby.
-
-The shared signer runs in the separate private `backyard-cricket07-download-api` repository and Vercel project. Its maintainer selects which authorized archives are available automatically and configures browser access to the signed storage responses. Tigris credentials stay in the signer’s server-side environment. Custom deployments can use the `DOWNLOAD_*` overrides in the environment template. [Signer architecture](cricket_context.md#84-deferred-automatic-game-downloads-with-tigris) · [.env.example](.env.example)
-
-## Run locally
-
-Use Node.js 24, pnpm 10.28.2, and Chrome. The app requires WebGPU, threaded WebAssembly with `SharedArrayBuffer`, cross-origin isolation, and browser file storage (OPFS).
-
-1. Create `.env.local` if needed and set `BACKYARD_OWNER_PASSPHRASE` to a private value of at least 12 characters.
-2. Put your authorized `cricket07.js` and matching `cricket07*.wasm` in `Cricket07-Runtime/`.
-3. For a fresh installation on localhost, set `DOWNLOAD_SIGNER_URL` and `DOWNLOAD_SIGNER_TOKEN` in `.env.local` using an enrolled token for your authorized signer. Run the commands below, open the printed URL, and select **Download Game** after unlocking the launcher. [.env.example](.env.example)
-
-```sh
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-Set `BACKYARD_BROWSER_RUNTIME=1` to use the hosted browser runtime locally. The runtime can be downloaded from the signer or supplied with **Choose runtime folder**. To run Connect Backyards between two local instances, use separate ports and passphrases, then share the Smart Room Code. [Local Federation setup](docs/stages/stage-05-report.md#local-launch)
-
-| Optional local folder | Purpose |
-| --- | --- |
-| `cricket07-browser/` | Upstream browser port source for reference. |
-| `Cricket07-Lite/` | Authorized local game files for development. |
-| `Cricket07-Runtime/` | Compatible JavaScript and WebAssembly files for the local server. |
-| `backyard-download-api/` | Independent checkout of the private download signer. |
-
-Git ignores these local folders. Keep game files, runtime binaries, and credentials out of source control and public build output. See the [project specification](cricket_context.md) and [stage documentation](docs/stages/) for implementation details.
+1. In your Vercel project, check **Enable access to System Environment Variables** under **Settings → Environment Variables**. Under **Settings → Security**, keep **Secure Backend Access with OIDC Federation** enabled so **Download Game** works. [Vercel system settings](https://vercel.com/docs/environment-variables/system-environment-variables#enable-system-environment-variables) · [Vercel security settings](https://vercel.com/docs/project-configuration/security-settings#secure-backend-access-with-oidc-federation)
+2. Open **Deployments**, find the latest **Production** deployment, and select **⋯ → Redeploy**. When it says **Ready**, open the project's Production URL and [start playing](#how-to-play). [Vercel redeploy guide](https://vercel.com/docs/deployments/managing-deployments#redeploy-a-project)
 
 ## Credits
 
-Backyard Cricket 07 is Phase 3 of the Backyard ecosystem and is maintained by Vedant Barhate. The upstream browser port is by Dhaiwat Pandya and its source is MIT-licensed. Cricket 07 is © Electronic Arts. This is an unofficial project. The game files and proprietary-derived runtime binaries require separate authorization. [Backyard Football](https://github.com/VedantBarhate/backyard-football) · [Cricket 07 browser port](https://github.com/Dhaiwat10/cricket07-browser)
+Backyard Cricket 07 is maintained by Vedant Barhate and uses Backyard Connect for multiplayer. It is based on Dhaiwat Pandya’s browser port, whose source is MIT-licensed. Cricket 07 is © Electronic Arts. This is an unofficial project. [Backyard Connect](https://github.com/VedantBarhate/backyard-connect) · [Backyard Football](https://github.com/VedantBarhate/backyard-football) · [Upstream browser port](https://github.com/Dhaiwat10/cricket07-browser) · [Project notes](cricket_context.md)

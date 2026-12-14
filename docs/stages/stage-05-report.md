@@ -10,7 +10,7 @@ Each local server owns its passphrase verifier, credential keys, and in-memory s
 
 ## Local launch
 
-Use Node.js 24 and run `pnpm install --frozen-lockfile` if the repo's dependencies are missing. Start two PowerShell windows from the repository root. The examples use the same authorized local runtime files served independently by both processes. Choose a distinct private passphrase of at least 12 characters in each terminal. Configure the local signer settings in `.env.local` for fresh game installations. [Local download setup](../../README.md#run-locally)
+Use Node.js 24 and run `pnpm install --frozen-lockfile` if the repo's dependencies are missing. Start two PowerShell windows from the repository root. Both processes use the authorized JavaScript and WebAssembly pair in `Cricket07-Runtime/`. Choose a distinct private passphrase of at least 12 characters in each terminal. For fresh game installations, set `DOWNLOAD_SIGNER_URL` and an enrolled `DOWNLOAD_SIGNER_TOKEN` in `.env.local`. [Environment template](../../.env.example)
 
 In the host terminal:
 

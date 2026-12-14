@@ -218,7 +218,7 @@ Tigris supports large archives and programmatically issued pre-signed URLs throu
 
 The private GitHub repository is `backyard-cricket07-download-api`. Keep its independent Git working copy in `backyard-cricket07/backyard-download-api/` for local development. The public Cricket repository ignores `/backyard-download-api/`. The API maintains its own Git history, README, ignore rules, environment template, dependency manifest and lockfile, and Vercel configuration. [Private download API repository](https://github.com/VedantBarhate/backyard-cricket07-download-api)
 
-The owner maintains the signer as a separate project on their Vercel account and controls the Tigris bucket. Import the private API repository into that project using its own repository root and deploy it first with authorized archives. The Cricket code defaults to the central `/api/download` endpoint and the approved game and runtime archive IDs. The signer returns short-lived pre-signed GET URLs to eligible deployments. [Hosted setup](README.md#enable-one-click-installation)
+The owner maintains the signer as a separate project on their Vercel account and controls the Tigris bucket. Import the private API repository into that project using its own repository root and deploy it first with authorized archives. The Cricket code defaults to the central `/api/download` endpoint and the approved game and runtime archive IDs. The signer returns short-lived pre-signed GET URLs to eligible deployments. [Hosted setup](README.md#set-up-your-site-on-vercel)
 
 The proposed layout has `api/download.ts`, modules under `src/` for auth, storage, rate limits, and configuration, plus `tests/`, `.env.example`, `.gitignore`, `package.json`, `vercel.json`, and `README.md`. Simplify the layout as appropriate. Use Tigris's `@tigrisdata/storage` SDK or an S3-compatible client. Verify the chosen client's signing interface and credential names before implementation.
 
@@ -227,7 +227,7 @@ The proposed layout has `api/download.ts`, modules under `src/` for auth, storag
 | Cricket 07 | A Vercel fork uses its built-in production OIDC identity. `DOWNLOAD_SIGNER_URL`, `DOWNLOAD_SIGNER_TOKEN`, `DOWNLOAD_ARCHIVE_ID`, and `DOWNLOAD_RUNTIME_ARCHIVE_ID` support manual and custom deployments. |
 | Central signer only | `TIGRIS_STORAGE_ACCESS_KEY_ID`, `TIGRIS_STORAGE_SECRET_ACCESS_KEY`, and `TIGRIS_STORAGE_BUCKET`. `DOWNLOAD_AUTO_VERCEL_ARCHIVE_IDS` selects the archives available automatically to verified production projects. The signer also manages manual project grants, blocks, persistent rate limits, and signed URL expiry. |
 
-With automatic access enabled at the signer, the fork setup is **Fork → Import into Vercel → Connect Redis and set the owner passphrase → Deploy → Download Game → Play**. Vercel OIDC must be enabled on the Cricket project. Fork owners and authorized visitors need no Tigris credentials or download-specific environment variables. Visitors use the Cricket site's authorization flow. [Vercel deployment identity](https://vercel.com/docs/oidc/reference)
+With automatic access enabled at the signer, the fork setup is **Fork → Import into Vercel → Set the owner passphrase and Turnix token → Deploy → Connect Redis → Redeploy → Download Game → Play**. Vercel OIDC must be enabled on the Cricket project. Fork owners and authorized visitors need no Tigris credentials or download-specific environment variables. Visitors use the Cricket site's authorization flow. [Vercel deployment identity](https://vercel.com/docs/oidc/reference)
 
 #### Download and installation flow
 
