@@ -7,6 +7,7 @@ const output = new URL('../dist/', import.meta.url);
 export const staticFiles = [
   'index.html', 'launcher.css', 'pitch.jpg', 'loader.js', 'audio-worklet.js',
   'inter-latin.woff2', 'inter-latin-ext.woff2', 'inter-LICENSE.txt', 'runtime-sw.js',
+  'LICENSE.upstream', 'THIRD_PARTY_NOTICES.txt',
 ];
 export function bundleWeb(options = {}) {
   return build({
@@ -17,6 +18,9 @@ export function bundleWeb(options = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await mkdir(output, { recursive: true });
-  await Promise.all(staticFiles.map(name => copyFile(new URL(name, web), new URL(name, output))));
+  await Promise.all([
+    ...staticFiles.map(name => copyFile(new URL(name, web), new URL(name, output))),
+    copyFile(new URL('../LICENSE', import.meta.url), new URL('LICENSE', output)),
+  ]);
   await bundleWeb();
 }

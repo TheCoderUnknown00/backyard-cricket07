@@ -31,6 +31,7 @@ async function hashFile(filename) {
 const { outputFiles } = await bundleWeb({ write: false });
 const bundles = new Map(outputFiles.map(file => ['/' + basename(file.path), file.contents]));
 const javascript = 'text/javascript; charset=utf-8';
+const plainText = 'text/plain; charset=utf-8';
 const assets = new Map([
   ['/', [web('index.html'), 'text/html; charset=utf-8']],
   ['/launcher.css', [web('launcher.css'), 'text/css; charset=utf-8']],
@@ -40,7 +41,10 @@ const assets = new Map([
   ['/runtime-sw.js', [web('runtime-sw.js'), javascript]],
   ['/inter-latin.woff2', [web('inter-latin.woff2'), 'font/woff2']],
   ['/inter-latin-ext.woff2', [web('inter-latin-ext.woff2'), 'font/woff2']],
-  ['/inter-LICENSE.txt', [web('inter-LICENSE.txt'), 'text/plain; charset=utf-8']],
+  ['/LICENSE', [fileURLToPath(new URL('../LICENSE', import.meta.url)), plainText]],
+  ['/LICENSE.upstream', [web('LICENSE.upstream'), plainText]],
+  ['/THIRD_PARTY_NOTICES.txt', [web('THIRD_PARTY_NOTICES.txt'), plainText]],
+  ['/inter-LICENSE.txt', [web('inter-LICENSE.txt'), plainText]],
 ]);
 let runtimeId;
 if (!browserRuntime) {

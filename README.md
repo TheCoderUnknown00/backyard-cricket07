@@ -61,3 +61,7 @@ Click **Deploy** to create your Vercel project.
 ## Credits
 
 Backyard Cricket 07 is maintained by Vedant Barhate and uses Backyard Connect for multiplayer. It is based on Dhaiwat Pandya’s browser port, whose source is MIT-licensed. Cricket 07 is © Electronic Arts. This is an unofficial project. [Backyard Connect](https://github.com/VedantBarhate/backyard-connect) · [Backyard Football](https://github.com/VedantBarhate/backyard-football) · [Upstream browser port](https://github.com/Dhaiwat10/cricket07-browser) · [Project notes](cricket_context.md)
+
+## License
+
+The Backyard Cricket 07 app source is available under the MIT License. The original Cricket 07 game files and game-derived runtime require separate permission to distribute. [MIT License](LICENSE) · [Upstream MIT notice](web/LICENSE.upstream) · [Bundled package notices](web/THIRD_PARTY_NOTICES.txt) · [Inter font license](web/inter-LICENSE.txt)
